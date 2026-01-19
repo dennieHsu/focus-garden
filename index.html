@@ -1,363 +1,489 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Timer, Pause, Play, RotateCcw, Volume2, VolumeX, Leaf, Trophy, ListChecks, Plus, Trash2, Heart, Clock, Coffee, CheckCircle2, Star, HelpCircle, ArrowRight } from 'lucide-react';
-
-const App = () => {
-  // 狀態管理
-  const [tasks, setTasks] = useState([
-    { id: 1, text: "讀一頁繪本", focusTime: 10, breakTime: 3, completed: false },
-    { id: 2, text: "寫三題數學", focusTime: 15, breakTime: 5, completed: false }
-  ]);
-  const [activeTaskId, setActiveTaskId] = useState(tasks[0]?.id || null);
-  const [mode, setMode] = useState('focus'); // focus | break
-  const [timeLeft, setTimeLeft] = useState(tasks[0]?.focusTime * 60 || 25 * 60);
-  const [isActive, setIsActive] = useState(false);
-  const [growth, setGrowth] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const [stats, setStats] = useState({ flowers: 0, goldenFlowers: 0, seedlings: 0, totalMinutes: 0 });
-  
-  // 彈窗狀態
-  const [showCheckModal, setShowCheckModal] = useState(false);
-
-  // 新任務表單狀態
-  const [newTaskText, setNewTaskText] = useState('');
-  const [newFocusTime, setNewFocusTime] = useState(25);
-  const [newBreakTime, setNewBreakTime] = useState(5);
-
-  const timerRef = useRef(null);
-  const audioRef = useRef(null);
-
-  const focusOptions = [1, 5, 10, 15, 20, 25];
-  const breakOptions = [1, 3, 5, 7, 10];
-
-  const quotes = [
-    "每一分鐘的努力，都會讓你變得更棒！",
-    "專心的小眼睛，看見知識的光！",
-    "像小樹一樣，靜靜地向下扎根，向上生長。",
-    "你做得很棒，繼續保持專注喔！",
-    "完成這項任務，你就是自己的小英雄！"
-  ];
-  const [currentQuote, setCurrentQuote] = useState(quotes[0]);
-
-  const selectTask = (task) => {
-    setActiveTaskId(task.id);
-    setMode('focus');
-    setTimeLeft(task.focusTime * 60);
-    setGrowth(0);
-    setIsActive(false);
-  };
-
-  useEffect(() => {
-    if (isActive && timeLeft > 0) {
-      timerRef.current = setInterval(() => {
-        setTimeLeft((prev) => prev - 1);
-        if (mode === 'focus') {
-          const activeTask = tasks.find(t => t.id === activeTaskId);
-          const totalTime = (activeTask?.focusTime || 25) * 60;
-          setGrowth(((totalTime - (timeLeft - 1)) / totalTime) * 100);
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>專注小花園 Focus Garden</title>
+    <!-- 引入 Tailwind CSS 與 Lucide 圖標庫 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
-      }, 1000);
-    } else if (timeLeft === 0) {
-      if (mode === 'focus') {
-        setIsActive(false);
-        setShowCheckModal(true); // 時間到，顯示確認彈窗
-      } else {
-        handleBreakComplete();
-      }
-    } else {
-      clearInterval(timerRef.current);
-    }
-    return () => clearInterval(timerRef.current);
-  }, [isActive, timeLeft, mode, activeTaskId, tasks]);
+        .flower-bounce { animation: bounce 2s infinite; }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        /* 自定義彈窗動畫 - 確保所有瀏覽器都能顯示 */
+        .modal-pop { animation: modalPop 0.3s ease-out forwards; }
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.9); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-sky-50 min-h-screen">
 
-  // 休息結束邏輯
-  const handleBreakComplete = () => {
-    setIsActive(false);
-    const activeTask = tasks.find(t => t.id === activeTaskId);
-    setMode('focus');
-    setTimeLeft((activeTask?.focusTime || 25) * 60);
-    setGrowth(0);
-    setCurrentQuote("休息夠了，我們開始下一個挑戰吧！");
-  };
-
-  // 處理專注完成後的選擇
-  const handleConfirmFinish = (isFinished) => {
-    setShowCheckModal(false);
-    const activeTask = tasks.find(t => t.id === activeTaskId);
-    const minutesEarned = activeTask?.focusTime || 25;
-
-    if (isFinished) {
-      setStats(prev => ({ 
-        ...prev,
-        flowers: prev.flowers + 1, 
-        totalMinutes: prev.totalMinutes + minutesEarned 
-      }));
-      setTasks(prev => prev.map(t => t.id === activeTaskId ? { ...t, completed: true } : t));
-      setCurrentQuote("太棒了！任務順利完成，開出一朵花！🌸");
-    } else {
-      setStats(prev => ({ 
-        ...prev,
-        seedlings: prev.seedlings + 1, 
-        totalMinutes: prev.totalMinutes + minutesEarned 
-      }));
-      setCurrentQuote("沒關係，努力的過程也很重要！種下一顆小樹苗 🌱。");
-    }
-
-    setMode('break');
-    setTimeLeft((activeTask?.breakTime || 5) * 60);
-    setGrowth(0);
-  };
-
-  const handleEarlyFinish = () => {
-    if (mode !== 'focus' || !activeTaskId) return;
-    setIsActive(false);
-    const activeTask = tasks.find(t => t.id === activeTaskId);
-    const elapsedMinutes = Math.ceil(((activeTask.focusTime * 60) - timeLeft) / 60);
-    setStats(prev => ({ ...prev, goldenFlowers: prev.goldenFlowers + 1, totalMinutes: prev.totalMinutes + elapsedMinutes }));
-    setTasks(prev => prev.map(t => t.id === activeTaskId ? { ...t, completed: true } : t));
-    setMode('break');
-    setTimeLeft((activeTask?.breakTime || 5) * 60);
-    setGrowth(100);
-    setCurrentQuote("哇！你太有效率了！獲得一顆特別的黃金向日葵 🌻！");
-  };
-
-  const toggleTimer = () => {
-    if (!activeTaskId && tasks.length > 0) setActiveTaskId(tasks[0].id);
-    setIsActive(!isActive);
-  };
-  
-  const resetTimer = () => {
-    setIsActive(false);
-    const activeTask = tasks.find(t => t.id === activeTaskId);
-    setTimeLeft(mode === 'focus' ? (activeTask?.focusTime || 25) * 60 : (activeTask?.breakTime || 5) * 60);
-    setGrowth(0);
-  };
-
-  const formatTime = (seconds) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const addTask = (e) => {
-    e.preventDefault();
-    if (!newTaskText.trim()) return;
-    const newTask = { id: Date.now(), text: newTaskText, focusTime: newFocusTime, breakTime: newBreakTime, completed: false };
-    setTasks([...tasks, newTask]);
-    if (tasks.length === 0) { setActiveTaskId(newTask.id); setTimeLeft(newTask.focusTime * 60); }
-    setNewTaskText('');
-  };
-
-  const deleteTask = (id) => {
-    const newTasks = tasks.filter(t => t.id !== id);
-    setTasks(newTasks);
-    if (activeTaskId === id) {
-      setActiveTaskId(newTasks[0]?.id || null);
-      setTimeLeft(newTasks[0]?.focusTime * 60 || 25 * 60);
-      setIsActive(false);
-    }
-  };
-
-  const renderPlant = () => (
-    <div className="relative w-48 h-72 flex items-end justify-center overflow-visible">
-      <div className="absolute bottom-0 w-40 h-8 bg-amber-800 rounded-full opacity-60"></div>
-      {/* 修正：加入 origin-bottom 確保向上生長，不遮擋上方 */}
-      <div className="flex flex-col items-center transition-all duration-1000 origin-bottom" style={{ transform: `scale(${0.5 + (growth / 200)})` }}>
-        {growth < 20 && <div className="w-4 h-4 bg-amber-900 rounded-full shadow-inner"></div>}
-        {growth >= 20 && growth < 80 && (
-          <div className="relative">
-            <div className="w-2.5 h-32 bg-green-500 rounded-full shadow-sm"></div>
-            <div className="absolute top-8 -left-5 w-10 h-5 bg-green-400 rounded-full rotate-[-45deg] shadow-sm"></div>
-            {growth >= 50 && <div className="absolute top-16 -right-5 w-10 h-5 bg-green-400 rounded-full rotate-[45deg] shadow-sm"></div>}
-          </div>
-        )}
-        {growth >= 80 && (
-          <div className="relative flex flex-col items-center">
-            <div className="relative w-20 h-20 mb-[-15px] animate-bounce">
-               <div className={`absolute inset-0 rounded-full shadow-lg ${currentQuote.includes('黃金') ? 'bg-yellow-400' : 'bg-pink-400'}`}></div>
-               <div className={`absolute inset-2 rounded-full border-4 ${currentQuote.includes('黃金') ? 'bg-orange-500 border-yellow-200' : 'bg-yellow-300 border-pink-500'}`}></div>
-            </div>
-            <div className="w-5 h-48 bg-green-700 rounded-full shadow-md"></div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  const activeTask = tasks.find(t => t.id === activeTaskId);
-
-  return (
-    <div className="min-h-screen bg-sky-50 p-4 md:p-8 font-sans text-slate-800 relative overflow-x-hidden">
-      
-      {/* 成果確認彈窗 */}
-      {showCheckModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[40px] p-8 max-w-sm w-full shadow-2xl border-t-8 border-indigo-500 animate-in fade-in zoom-in duration-300">
-            <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center mb-6">
-                <HelpCircle size={40} className="text-indigo-600" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-700 mb-2">時間到囉！</h2>
-              <p className="text-slate-500 mb-8">任務「{activeTask?.text}」已經完成了嗎？</p>
-              
-              <div className="grid grid-cols-1 w-full gap-3">
-                <button 
-                  onClick={() => handleConfirmFinish(true)}
-                  className="flex items-center justify-center gap-2 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold transition-all transform active:scale-95"
-                >
-                  <Star fill="white" size={20}/> 順利完成了！
-                </button>
-                <button 
-                  onClick={() => handleConfirmFinish(false)}
-                  className="flex items-center justify-center gap-2 py-4 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-2xl font-bold transition-all transform active:scale-95"
-                >
-                  🌱 還沒，之後繼續
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
+<div id="app" class="max-w-[1100px] mx-auto min-h-screen flex flex-col p-6 lg:p-10">
+    
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
-        {/* 左側：計時器與植物 */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-8 shadow-xl border-4 border-sky-100 flex flex-col items-center">
-          <div className="flex items-center gap-2 mb-4">
-            <span className={`px-4 py-1 rounded-full text-sm font-bold shadow-sm ${mode === 'focus' ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600'}`}>
-              {mode === 'focus' ? '🌱 專注任務中' : '💤 休息充能中'}
-            </span>
-            <button onClick={() => setIsMuted(!isMuted)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-              {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-            </button>
-          </div>
-
-          <div className="text-center mb-4">
-             <h2 className="text-indigo-600 font-bold mb-1">正在進行：</h2>
-             <p className="text-xl font-black text-slate-700">{activeTask ? activeTask.text : "請選擇一個任務"}</p>
-          </div>
-
-          {/* 修正：增加 mb-12 防止植物生長後遮擋 */}
-          <h1 className="text-7xl font-black text-slate-700 mb-12 tabular-nums tracking-tighter">
-            {formatTime(timeLeft)}
-          </h1>
-
-          {renderPlant()}
-
-          <div className="mt-8 flex flex-col w-full gap-4">
-            <div className="flex gap-4">
-              <button 
-                onClick={toggleTimer}
-                disabled={!activeTaskId || (activeTask?.completed && mode === 'focus')}
-                className={`flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl font-bold text-white shadow-lg transition-all active:scale-95 disabled:opacity-50 ${isActive ? 'bg-amber-500' : 'bg-indigo-600 hover:bg-indigo-700'}`}
-              >
-                {isActive ? <><Pause fill="white" /> 暫停</> : <><Play fill="white" /> 開始</>}
-              </button>
-              <button onClick={resetTimer} className="p-4 bg-slate-100 text-slate-500 rounded-2xl hover:bg-slate-200">
-                <RotateCcw />
-              </button>
-            </div>
-
-            {mode === 'focus' && isActive && (
-              <button 
-                onClick={handleEarlyFinish}
-                className="w-full flex items-center justify-center gap-2 py-3 bg-green-500 hover:bg-green-600 text-white rounded-2xl font-bold shadow-md transition-all animate-pulse"
-              >
-                <CheckCircle2 size={20} /> 我提早完成了！
-              </button>
-            )}
-          </div>
-
-          <p className="mt-10 text-center italic text-slate-500 bg-sky-50 p-4 rounded-xl border border-sky-100 w-full min-h-[80px] flex items-center justify-center">
-            「 {currentQuote} 」
-          </p>
-        </div>
-
-        {/* 右側：任務與榮譽榜 */}
-        <div className="lg:col-span-7 flex flex-col gap-6">
-          <div className="bg-white rounded-3xl p-6 shadow-lg border-b-4 border-indigo-100">
-            <div className="flex items-center gap-2 mb-6 text-indigo-600">
-              <ListChecks size={24} />
-              <h2 className="text-xl font-bold">學習計畫表</h2>
-            </div>
-            
-            <form onSubmit={addTask} className="bg-slate-50 p-4 rounded-2xl mb-6">
-              <input 
-                type="text" value={newTaskText} onChange={(e) => setNewTaskText(e.target.value)}
-                placeholder="輸入小任務..." className="w-full px-4 py-3 mb-4 bg-white rounded-xl border-2 border-slate-100 focus:border-indigo-300 outline-none font-medium"
-              />
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-slate-100">
-                  <Clock size={16} className="text-orange-500" />
-                  <select value={newFocusTime} onChange={(e) => setNewFocusTime(Number(e.target.value))} className="text-sm font-bold bg-transparent outline-none">
-                    {focusOptions.map(opt => <option key={opt} value={opt}>專注{opt}分</option>)}
-                  </select>
+        <!-- 左側：計時與植物區 -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            <div class="bg-white rounded-[40px] p-8 shadow-xl border-4 border-sky-100 flex flex-col items-center relative min-h-[650px]">
+                
+                <div class="w-full flex justify-between items-center mb-6">
+                    <div id="mode-badge" class="px-5 py-1.5 rounded-full text-sm font-bold bg-orange-100 text-orange-600 shadow-sm">🌱 專注任務中</div>
+                    <button onclick="toggleMute()" id="mute-btn" class="p-3 bg-slate-50 rounded-full text-indigo-600 hover:bg-indigo-50 transition-colors">
+                        <i data-lucide="volume-2" class="w-6 h-6"></i>
+                    </button>
                 </div>
-                <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-slate-100">
-                  <Coffee size={16} className="text-green-500" />
-                  <select value={newBreakTime} onChange={(e) => setNewBreakTime(Number(e.target.value))} className="text-sm font-bold bg-transparent outline-none">
-                    {breakOptions.map(opt => <option key={opt} value={opt}>休息{opt}分</option>)}
-                  </select>
-                </div>
-                <button type="submit" className="ml-auto bg-indigo-500 text-white px-6 py-2 rounded-xl font-bold hover:bg-indigo-600">新增</button>
-              </div>
-            </form>
 
-            <div className="space-y-3 max-h-80 overflow-y-auto pr-2">
-              {tasks.map(task => (
-                <div 
-                  key={task.id} 
-                  onClick={() => !task.completed && selectTask(task)}
-                  className={`flex items-center gap-4 p-4 rounded-2xl border-2 transition-all cursor-pointer ${task.completed ? 'bg-slate-50 border-slate-100 opacity-60' : activeTaskId === task.id ? 'bg-indigo-50 border-indigo-200 shadow-md scale-[1.02]' : 'bg-white border-slate-100 hover:border-indigo-100'}`}
-                >
-                  <div className={`w-3 h-3 rounded-full ${task.completed ? 'bg-green-400' : activeTaskId === task.id ? 'bg-indigo-500 animate-pulse' : 'bg-slate-200'}`}></div>
-                  <div className="flex-1 text-sm font-bold">
-                    <p className={`${task.completed ? 'text-slate-400 line-through' : 'text-slate-600'}`}>{task.text}</p>
-                    <div className="flex gap-2 mt-1">
-                       <span className="text-[10px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded-full font-bold shadow-sm">專注 {task.focusTime} 分</span>
-                       <span className="text-[10px] bg-green-100 text-green-600 px-2 py-0.5 rounded-full font-bold shadow-sm">休息 {task.breakTime} 分</span>
+                <div class="text-center mb-4">
+                    <p class="text-sm font-bold text-indigo-400 mb-1">正在進行任務</p>
+                    <h2 id="current-task-name" class="text-2xl font-black text-slate-700 px-4">請新增任務</h2>
+                </div>
+
+                <!-- 計時器數字 -->
+                <h1 id="timer-display" class="text-8xl font-black text-slate-700 mb-2 tabular-nums tracking-tighter z-10">25:00</h1>
+
+                <!-- 植物成長區 (增加了 mt-16 讓植物往下移) -->
+                <div class="relative w-full h-72 flex items-end justify-center overflow-visible mb-6 mt-16">
+                    <div class="absolute bottom-4 w-40 h-8 bg-amber-800/30 rounded-full"></div>
+                    <div id="plant-box" class="flex flex-col items-center origin-bottom transition-all duration-1000 scale-90 mb-4">
+                        <div class="w-6 h-6 bg-amber-900 rounded-full shadow-inner"></div>
                     </div>
-                  </div>
-                  <button onClick={(e) => { e.stopPropagation(); deleteTask(task.id); }} className="p-2 text-slate-300 hover:text-red-400 transition-colors"><Trash2 size={18}/></button>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          <div className="bg-white rounded-3xl p-6 shadow-lg border-b-4 border-amber-100 flex-1">
-            <div className="flex items-center gap-2 mb-4 text-amber-600">
-              <Trophy size={24} />
-              <h2 className="text-xl font-bold">我的榮譽榜</h2>
-            </div>
-            
-            <div className="grid grid-cols-4 gap-2 mb-6 text-center">
-              <div className="bg-pink-50 p-2 rounded-xl">
-                <p className="text-xl font-black text-pink-600">{stats.flowers}</p>
-                <p className="text-[10px] text-pink-700 font-bold">完成花</p>
-              </div>
-              <div className="bg-amber-50 p-2 rounded-xl">
-                <p className="text-xl font-black text-amber-600">{stats.goldenFlowers}</p>
-                <p className="text-[10px] text-amber-700 font-bold">高效花</p>
-              </div>
-              <div className="bg-green-50 p-2 rounded-xl">
-                <p className="text-xl font-black text-green-600">{stats.seedlings}</p>
-                <p className="text-[10px] text-green-700 font-bold">小樹苗</p>
-              </div>
-              <div className="bg-sky-50 p-2 rounded-xl">
-                <p className="text-xl font-black text-sky-600">{stats.totalMinutes}</p>
-                <p className="text-[10px] text-sky-700 font-bold">總分鐘</p>
-              </div>
-            </div>
+                <!-- 控制鈕 -->
+                <div class="w-full flex flex-col gap-4 mt-auto">
+                    <div class="flex gap-4">
+                        <button onclick="toggleTimer()" id="main-control" class="flex-[3] bg-indigo-600 text-white py-5 rounded-[24px] text-xl font-bold shadow-lg active:scale-95 transition-all flex items-center justify-center gap-3">
+                            <i data-lucide="play" class="fill-current w-6 h-6"></i> <span>開始專注</span>
+                        </button>
+                        <button onclick="resetTimer()" class="flex-1 bg-slate-100 text-slate-500 rounded-[24px] hover:bg-slate-200 transition-all flex items-center justify-center">
+                            <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+                        </button>
+                    </div>
 
-            <div className="flex flex-wrap gap-2">
-              {[...Array(stats.goldenFlowers)].map((_, i) => <div key={`g-${i}`} className="text-2xl animate-bounce drop-shadow-sm">🌻</div>)}
-              {[...Array(stats.flowers)].map((_, i) => <div key={`f-${i}`} className="text-2xl drop-shadow-sm">🌸</div>)}
-              {[...Array(stats.seedlings)].map((_, i) => <div key={`s-${i}`} className="text-2xl drop-shadow-sm">🌱</div>)}
+                    <button id="early-finish-btn" onclick="handleEarlyFinish()" class="hidden w-full bg-green-500 text-white py-4 rounded-[20px] font-bold shadow-md animate-pulse flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle-2"></i> 我提早完成了！
+                    </button>
+                </div>
+
+                <p id="quote-box" class="mt-8 text-center text-xs italic text-slate-400 bg-sky-50/50 p-4 rounded-2xl w-full min-h-[60px] flex items-center justify-center border border-sky-100/50">
+                    「 每一分鐘的努力，都會讓你變得更棒！ 」
+                </p>
             </div>
-          </div>
         </div>
-      </div>
-    </div>
-  );
-};
 
-export default App;
+        <!-- 右側：任務清單與榮譽榜 -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+            <div class="bg-white rounded-[40px] p-8 shadow-lg border-b-8 border-indigo-100">
+                <div class="flex items-center gap-3 mb-6 text-indigo-600">
+                    <i data-lucide="list-checks" class="w-8 h-8"></i>
+                    <h2 class="text-2xl font-black">今日學習計畫</h2>
+                </div>
+
+                <div class="bg-slate-50 p-5 rounded-[30px] mb-6">
+                    <input id="new-task-input" type="text" placeholder="輸入要完成的小任務..." class="w-full bg-white px-5 py-4 rounded-2xl outline-none text-lg font-bold border-2 border-slate-100 focus:border-indigo-300 transition-all mb-4">
+                    <div class="flex flex-wrap justify-between items-center gap-4">
+                        <div class="flex gap-3">
+                            <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-slate-100 shadow-sm">
+                                <i data-lucide="clock" class="w-4 h-4 text-orange-500"></i>
+                                <select id="focus-select" class="text-sm font-bold bg-transparent outline-none">
+                                    <option value="1">1 分鐘</option>
+                                    <option value="5">5 分鐘</option>
+                                    <option value="10">10 分鐘</option>
+                                    <option value="15">15 分鐘</option>
+                                    <option value="20">20 分鐘</option>
+                                    <option value="25" selected>25 分鐘</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-slate-100 shadow-sm">
+                                <i data-lucide="coffee" class="w-4 h-4 text-green-500"></i>
+                                <select id="break-select" class="text-sm font-bold bg-transparent outline-none">
+                                    <option value="1">1 分鐘</option>
+                                    <option value="3">3 分鐘</option>
+                                    <option value="5" selected>5 分鐘</option>
+                                    <option value="10">10 分鐘</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="addTask()" class="bg-indigo-500 hover:bg-indigo-600 text-white px-8 py-3 rounded-2xl font-bold">新增</button>
+                    </div>
+                </div>
+
+                <div id="task-list" class="space-y-3 overflow-y-auto max-h-[400px] pr-2 custom-scrollbar">
+                    <!-- JS 生成 -->
+                </div>
+            </div>
+
+            <div class="bg-white rounded-[40px] p-8 shadow-lg border-b-8 border-amber-100">
+                <div class="flex justify-between items-end mb-6">
+                    <div class="flex items-center gap-3 text-amber-600">
+                        <i data-lucide="trophy" class="w-8 h-8"></i>
+                        <h2 class="text-2xl font-black">榮譽榜</h2>
+                    </div>
+                    <div id="total-min-display" class="px-4 py-1 bg-sky-50 text-sky-600 rounded-full font-bold text-sm">累積 0 分鐘</div>
+                </div>
+                
+                <div class="grid grid-cols-3 gap-4 mb-6 text-center">
+                    <div class="bg-pink-50 p-4 rounded-3xl">
+                        <p id="count-flowers" class="text-3xl font-black text-pink-500">0</p>
+                        <p class="text-[10px] font-bold text-pink-400">完成花朵</p>
+                    </div>
+                    <div class="bg-amber-50 p-4 rounded-3xl">
+                        <p id="count-golden" class="text-3xl font-black text-amber-500">0</p>
+                        <p class="text-[10px] font-bold text-amber-400">高效黃金花</p>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-3xl">
+                        <p id="count-seedlings" class="text-3xl font-black text-green-500">0</p>
+                        <p class="text-[10px] font-bold text-green-400">努力樹苗</p>
+                    </div>
+                </div>
+
+                <div id="flower-garden" class="flex flex-wrap gap-2 min-h-[60px] p-4 bg-slate-50/50 rounded-3xl">
+                    <p class="text-xs text-slate-300 w-full text-center">還沒有花朵盛開，加油喔！</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-6 hidden">
+        <div id="modal-box" class="bg-white rounded-[50px] p-10 w-full max-w-sm shadow-2xl text-center border-t-[12px] border-indigo-500">
+            <h3 class="text-3xl font-black text-slate-700 mb-3">時間到囉！</h3>
+            <p id="modal-task-text" class="text-slate-500 mb-8 font-medium">任務完成了嗎？</p>
+            <div class="flex flex-col gap-4">
+                <button onclick="confirmFinish(true)" class="bg-indigo-600 text-white py-5 rounded-3xl text-xl font-bold shadow-lg active:scale-95 transition-transform">🌸 順利完成了！</button>
+                <button onclick="confirmFinish(false)" class="bg-slate-100 text-slate-500 py-5 rounded-3xl text-xl font-bold active:scale-95 transition-transform">🌱 還沒，下次繼續</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 音效 -->
+<audio id="finish-sound" preload="auto">
+    <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+    // --- 資料 ---
+    let tasks = [
+        { id: 1, text: "讀一頁繪本", focusTime: 10, breakTime: 3, completed: false },
+        { id: 2, text: "寫三題數學", focusTime: 15, breakTime: 5, completed: false }
+    ];
+    let activeTaskId = 1;
+    let mode = 'focus'; 
+    let timeLeft = 10 * 60;
+    let isActive = false;
+    let stats = { flowers: 0, goldenFlowers: 0, seedlings: 0, totalMinutes: 0 };
+    let timerInterval = null;
+
+    // --- 初始化 ---
+    function init() {
+        lucide.createIcons();
+        renderTasks();
+        updateUI();
+    }
+
+    // --- 計時邏輯 ---
+    function toggleTimer() {
+        if (!activeTaskId && tasks.length > 0) activeTaskId = tasks[0].id;
+        if (!activeTaskId) return;
+
+        isActive = !isActive;
+        const btn = document.getElementById('main-control');
+        const earlyBtn = document.getElementById('early-finish-btn');
+        
+        if (isActive) {
+            btn.innerHTML = `<i data-lucide="pause" class="fill-current"></i> <span>暫停</span>`;
+            btn.classList.replace('bg-indigo-600', 'bg-amber-500');
+            if (mode === 'focus') earlyBtn.classList.remove('hidden');
+            startTimer();
+        } else {
+            btn.innerHTML = `<i data-lucide="play" class="fill-current"></i> <span>開始專注</span>`;
+            btn.classList.replace('bg-amber-500', 'bg-indigo-600');
+            earlyBtn.classList.add('hidden');
+            clearInterval(timerInterval);
+        }
+        lucide.createIcons();
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            if (timeLeft > 0) {
+                timeLeft--;
+                updateTimerDisplay();
+                if (mode === 'focus') {
+                    const task = tasks.find(t => t.id === activeTaskId);
+                    if (task) {
+                        const total = task.focusTime * 60;
+                        updatePlant(((total - timeLeft) / total) * 100);
+                    }
+                }
+            } else {
+                // 時間到
+                clearInterval(timerInterval);
+                isActive = false;
+                
+                // 1. 先更新 UI 狀態 (避免按鈕卡住)
+                updateUI();
+
+                // 2. 嘗試播放音效 (包在 try-catch 避免錯誤卡住流程)
+                try {
+                    playSound();
+                } catch (e) {
+                    console.log("音效播放失敗");
+                }
+
+                // 3. 處理後續邏輯
+                if (mode === 'focus') {
+                    // 使用 setTimeout 確保 UI 更新後才跳彈窗
+                    setTimeout(showModal, 50);
+                } else {
+                    finishBreak();
+                }
+            }
+        }, 1000);
+    }
+
+    function updateTimerDisplay() {
+        const m = Math.floor(timeLeft / 60);
+        const s = timeLeft % 60;
+        document.getElementById('timer-display').innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function resetTimer() {
+        isActive = false;
+        clearInterval(timerInterval);
+        const task = tasks.find(t => t.id === activeTaskId);
+        if (task) {
+            timeLeft = (mode === 'focus' ? task.focusTime : task.breakTime) * 60;
+        }
+        updateUI();
+    }
+
+    // --- 植物顯示 ---
+    function updatePlant(percent, isGolden = false) {
+        const box = document.getElementById('plant-box');
+        box.style.transform = `scale(${0.8 + (percent/200)})`;
+        
+        if (percent < 20) {
+            box.innerHTML = `<div class="w-6 h-6 bg-amber-900 rounded-full"></div>`;
+        } else if (percent < 80) {
+            box.innerHTML = `
+                <div class="relative">
+                    <div class="w-3 h-32 bg-green-500 rounded-full shadow-sm"></div>
+                    <div class="absolute top-8 -left-6 w-12 h-6 bg-green-400 rounded-full rotate-[-45deg] shadow-sm"></div>
+                    ${percent >= 50 ? '<div class="absolute top-16 -right-6 w-12 h-6 bg-green-400 rounded-full rotate-[45deg] shadow-sm"></div>' : ''}
+                </div>`;
+        } else {
+            const flower = isGolden ? '🌻' : '🌸';
+            box.innerHTML = `
+                <div class="relative flex flex-col items-center">
+                    <div class="text-7xl mb-[-15px] flower-bounce drop-shadow-md z-10">${flower}</div>
+                    <div class="w-4 h-48 bg-green-600 rounded-full shadow-md"></div>
+                </div>`;
+        }
+    }
+
+    // --- 任務管理 ---
+    function addTask() {
+        const input = document.getElementById('new-task-input');
+        const focus = parseInt(document.getElementById('focus-select').value);
+        const rest = parseInt(document.getElementById('break-select').value);
+        if (!input.value.trim()) return;
+
+        tasks.push({
+            id: Date.now(),
+            text: input.value,
+            focusTime: focus,
+            breakTime: rest,
+            completed: false
+        });
+        input.value = '';
+        renderTasks();
+    }
+
+    function selectTask(id) {
+        if (isActive) return;
+        const task = tasks.find(t => t.id === id);
+        if (task && !task.completed) {
+            activeTaskId = id;
+            mode = 'focus';
+            timeLeft = task.focusTime * 60;
+            updateUI();
+        }
+    }
+
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id !== id);
+        if (activeTaskId === id) {
+            activeTaskId = tasks[0]?.id || null;
+            resetTimer();
+        }
+        renderTasks();
+    }
+
+    function renderTasks() {
+        const container = document.getElementById('task-list');
+        container.innerHTML = tasks.length === 0 ? '<p class="text-center py-10 text-slate-300">還沒有任務喔</p>' : '';
+        tasks.forEach(t => {
+            const div = document.createElement('div');
+            div.onclick = () => selectTask(t.id);
+            div.className = `flex items-center gap-5 p-5 rounded-[28px] border-4 transition-all cursor-pointer ${t.completed ? 'opacity-50 bg-slate-50 border-transparent' : activeTaskId === t.id ? 'bg-indigo-50 border-indigo-100 shadow-md scale-[1.02]' : 'bg-white border-slate-50'}`;
+            div.innerHTML = `
+                <div class="w-4 h-4 rounded-full ${t.completed ? 'bg-green-400' : activeTaskId === t.id ? 'bg-indigo-500 animate-pulse' : 'bg-slate-200'}"></div>
+                <div class="flex-1">
+                    <p class="text-lg font-black ${t.completed ? 'line-through text-slate-400' : 'text-slate-700'}">${t.text}</p>
+                    <div class="flex gap-2 mt-1">
+                        <span class="text-xs bg-orange-100 text-orange-600 px-3 py-0.5 rounded-full font-bold">專注 ${t.focusTime}分</span>
+                        <span class="text-xs bg-green-100 text-green-600 px-3 py-0.5 rounded-full font-bold">休息 ${t.breakTime}分</span>
+                    </div>
+                </div>
+                <button onclick="event.stopPropagation(); deleteTask(${t.id})" class="p-2 text-slate-300 hover:text-red-400"><i data-lucide="trash-2"></i></button>
+            `;
+            container.appendChild(div);
+        });
+        lucide.createIcons();
+    }
+
+    // --- 完成獎勵邏輯 ---
+    function showModal() {
+        const task = tasks.find(t => t.id === activeTaskId);
+        if (task) {
+             document.getElementById('modal-task-text').innerText = `任務「${task.text}」完成了嗎？`;
+        } else {
+             document.getElementById('modal-task-text').innerText = `任務完成了嗎？`;
+        }
+        
+        const overlay = document.getElementById('modal-overlay');
+        overlay.classList.remove('hidden');
+        
+        // 加入動畫 Class 確保顯示
+        const box = document.getElementById('modal-box');
+        box.classList.add('modal-pop');
+    }
+
+    function confirmFinish(isOk) {
+        document.getElementById('modal-overlay').classList.add('hidden');
+        document.getElementById('modal-box').classList.remove('modal-pop');
+        
+        const task = tasks.find(t => t.id === activeTaskId);
+        const earnMinutes = task ? task.focusTime : 0;
+        
+        if (isOk) {
+            stats.flowers++;
+            stats.totalMinutes += earnMinutes;
+            if (task) task.completed = true;
+            document.getElementById('quote-box').innerText = "太棒了！任務完成，開出一朵花！🌸";
+        } else {
+            stats.seedlings++;
+            stats.totalMinutes += earnMinutes;
+            document.getElementById('quote-box').innerText = "努力的過程也很重要！種下一顆樹苗 🌱。";
+        }
+        
+        startBreak(task ? task.breakTime : 5);
+        updateUI();
+    }
+
+    function handleEarlyFinish() {
+        const task = tasks.find(t => t.id === activeTaskId);
+        const elapsed = Math.ceil(((task.focusTime * 60) - timeLeft) / 60);
+        stats.goldenFlowers++;
+        stats.totalMinutes += elapsed;
+        task.completed = true;
+        
+        clearInterval(timerInterval);
+        isActive = false;
+        document.getElementById('quote-box').innerText = "高效達人！獲得黃金向日葵 🌻！";
+        
+        startBreak(task.breakTime);
+        updateUI();
+        updatePlant(100, true);
+    }
+
+    function startBreak(min) {
+        mode = 'break';
+        timeLeft = min * 60;
+        document.getElementById('mode-badge').innerText = "💤 休息充能中";
+        document.getElementById('mode-badge').className = "px-5 py-1.5 rounded-full text-sm font-bold bg-green-100 text-green-600 shadow-sm";
+        updateUI();
+    }
+
+    function finishBreak() {
+        mode = 'focus';
+        document.getElementById('mode-badge').innerText = "🌱 專注任務中";
+        document.getElementById('mode-badge').className = "px-5 py-1.5 rounded-full text-sm font-bold bg-orange-100 text-orange-600 shadow-sm";
+        const next = tasks.find(t => !t.completed);
+        if (next) {
+            activeTaskId = next.id;
+            timeLeft = next.focusTime * 60;
+        }
+        updateUI();
+    }
+
+    // --- UI 更新 ---
+    function updateUI() {
+        updateTimerDisplay();
+        updateActiveTaskUI();
+        updateStatsUI();
+        renderTasks();
+        
+        const btn = document.getElementById('main-control');
+        const earlyBtn = document.getElementById('early-finish-btn');
+        if (!isActive) {
+            btn.innerHTML = `<i data-lucide="play" class="fill-current"></i> <span>開始${mode==='focus'?'專注':'休息'}</span>`;
+            btn.className = `flex-[3] text-white py-5 rounded-[24px] text-xl font-bold shadow-lg active:scale-95 transition-all flex items-center justify-center gap-3 ${mode==='focus'?'bg-indigo-600':'bg-green-600'}`;
+            earlyBtn.classList.add('hidden');
+        }
+        lucide.createIcons();
+    }
+
+    function updateActiveTaskUI() {
+        const task = tasks.find(t => t.id === activeTaskId);
+        document.getElementById('current-task-name').innerText = task ? task.text : "請選擇任務";
+    }
+
+    function updateStatsUI() {
+        document.getElementById('count-flowers').innerText = stats.flowers;
+        document.getElementById('count-golden').innerText = stats.goldenFlowers;
+        document.getElementById('count-seedlings').innerText = stats.seedlings;
+        document.getElementById('total-min-display').innerText = `累積 ${stats.totalMinutes} 分鐘`;
+
+        const garden = document.getElementById('flower-garden');
+        garden.innerHTML = '';
+        for (let i = 0; i < stats.goldenFlowers; i++) garden.innerHTML += `<div class="text-3xl flower-bounce">🌻</div>`;
+        for (let i = 0; i < stats.flowers; i++) garden.innerHTML += `<div class="text-3xl">🌸</div>`;
+        for (let i = 0; i < stats.seedlings; i++) garden.innerHTML += `<div class="text-3xl">🌱</div>`;
+        if (stats.flowers + stats.goldenFlowers + stats.seedlings === 0) {
+            garden.innerHTML = '<p class="text-xs text-slate-300 w-full text-center">還沒有收穫，加油喔！</p>';
+        }
+    }
+
+    function playSound() {
+        const sound = document.getElementById('finish-sound');
+        if (!isMuted) sound.play().catch(()=>{});
+    }
+
+    function toggleMute() {
+        isMuted = !isMuted;
+        document.getElementById('mute-btn').innerHTML = isMuted ? '<i data-lucide="volume-x"></i>' : '<i data-lucide="volume-2"></i>';
+        lucide.createIcons();
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
